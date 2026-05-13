@@ -15,8 +15,6 @@ const STATUS_MAP = {
   DANGER:      { color: '#ef4444', label: 'DANGER — Critical Instability' },
 };
 
-const STATUSES = ['STABLE', 'STABLE', 'STABLE', 'WARNING', 'WARNING', 'HIGH_STRESS', 'DANGER'];
-
 function randomDummyData() {
   const s1 = Math.random() > 0.7 ? 1 : 0;
   const s2 = Math.random() > 0.7 ? 1 : 0;
@@ -36,17 +34,17 @@ function randomDummyData() {
 
 function App() {
   const [sensorData, setSensorData] = useState(randomDummyData());
-  const [historicalData, setHistoricalData] = useState(() => {
-    // Pre-fill 10 dummy historical readings
-    return Array.from({ length: 10 }, (_, i) => ({ ...randomDummyData(), id: i }));
-  });
-  const [connected,  setConnected]  = useState(false);
-  const [chartData,  setChartData]  = useState(() =>
+  const [historicalData, setHistoricalData] = useState(() =>
+    Array.from({ length: 10 }, (_, i) => ({ ...randomDummyData(), id: i }))
+  );
+  const [connected,   setConnected]   = useState(false);
+  const [chartData,   setChartData]   = useState(() =>
     Array.from({ length: 10 }, (_, i) => {
       const d = randomDummyData();
       return { time: `0:0${i}`, shockCount: d.activeShockCount, tilt: d.tilt };
     })
   );
+  const [autoUpdate, setAutoUpdate] = useState(true);
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -58,8 +56,8 @@ function App() {
     });
     socketRef.current = socket;
 
-    socket.on('connect',    () => { setConnected(true);  });
-    socket.on('disconnect', () => { setConnected(false); });
+    socket.on('connect',    () => setConnected(true));
+    socket.on('disconnect', () => setConnected(false));
 
     socket.on('sensorUpdate', (data) => {
       setSensorData(data);
@@ -75,7 +73,6 @@ function App() {
     return () => socket.disconnect();
   }, []);
 
-  // Called when the Update button is pressed
   function handleDummyUpdate() {
     const data = randomDummyData();
     setSensorData(data);
@@ -87,6 +84,12 @@ function App() {
     }].slice(-30));
   }
 
+  useEffect(() => {
+    if (!autoUpdate) return;
+    const interval = setInterval(handleDummyUpdate, 1000);
+    return () => clearInterval(interval);
+  }, [autoUpdate]);
+
   const { color, label } = STATUS_MAP[sensorData.status] || { color: '#6b7280', label: 'Unknown' };
   const dangerReadings = historicalData.filter(d => d.status === 'DANGER').length;
   const warnReadings   = historicalData.filter(d => d.status === 'WARNING' || d.status === 'HIGH_STRESS').length;
@@ -97,8 +100,8 @@ function App() {
         <div className="header-content">
           <h1>🛣️ Road Instability Detection System</h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <button className="update-btn" onClick={handleDummyUpdate}>
-              ⚡ Update
+            <button className="update-btn" onClick={() => setAutoUpdate(p => !p)}>
+              {autoUpdate ? '⏸ Pause' : '▶ Resume'}
             </button>
             <div className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
               <span className="status-dot"></span>
